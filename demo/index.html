@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>embedsplit — try it</title>
+<style>
+  :root {
+    --bg: #1e1f22;
+    --panel: #2b2d31;
+    --panel-2: #313338;
+    --card: #111214;
+    --line: #3f4147;
+    --text: #dbdee1;
+    --muted: #949ba4;
+    --accent: #5865f2;
+    --accent-hover: #4752c4;
+    --green: #57f287;
+    --red: #ed4245;
+    --code-bg: #1e1f22;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 20px 8px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -0.02em; }
+  header h1 span { color: var(--accent); }
+  header p { margin: 0; color: var(--muted); max-width: 640px; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 12px; }
+  label { font-size: 13px; color: var(--muted); }
+  select, textarea {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font: inherit;
+  }
+  select { padding: 8px 10px; }
+  textarea {
+    width: 100%;
+    min-height: 180px;
+    padding: 12px;
+    resize: vertical;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  button.ghost:hover { background: var(--panel-2); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .hint { font-size: 13px; color: var(--muted); }
+  .count { font-size: 13px; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+  .count.over { color: var(--red); font-weight: 600; }
+
+  #output { margin-top: 20px; display: grid; gap: 16px; }
+  .empty {
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .error {
+    border: 1px solid var(--red);
+    background: rgba(237, 66, 69, 0.08);
+    border-radius: 12px;
+    padding: 16px 20px;
+    color: #ffb3b5;
+  }
+  .violations { margin: 0; padding-left: 20px; }
+  .violations li { margin: 4px 0; }
+
+  .embed-wrap { display: grid; gap: 8px; }
+  .embed-meta {
+    display: flex; gap: 10px; align-items: baseline;
+    font-size: 13px; color: var(--muted);
+  }
+  .embed-meta b { color: var(--text); }
+  .embed-meta .ok { color: var(--green); font-weight: 600; }
+  .embed-meta .over { color: var(--red); font-weight: 600; }
+  .embed {
+    background: var(--card);
+    border-left: 4px solid var(--accent);
+    border-radius: 4px;
+    padding: 14px 16px;
+    max-width: 516px;
+    overflow-wrap: anywhere;
+  }
+  .embed h3 { margin: 0 0 6px; font-size: 15px; color: #fff; }
+  .embed .desc { margin: 0; font-size: 14px; white-space: pre-wrap; }
+  .embed .desc code, .embed .field-value code {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 4px;
+  }
+  .embed .desc pre, .embed .field-value pre {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    font-size: 12px;
+    margin: 8px 0;
+  }
+  .embed .desc pre code, .embed .field-value pre code {
+    background: none; border: none; padding: 0;
+  }
+  .embed .fields { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 10px; }
+  .embed .field { min-width: 120px; flex: 1 1 40%; }
+  .embed .field.inline { flex: 0 1 auto; max-width: 45%; }
+  .embed .field-name { font-size: 13px; font-weight: 700; color: #fff; margin: 0 0 2px; }
+  .embed .field-value { font-size: 13px; margin: 0; white-space: pre-wrap; }
+  .embed .footer { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-top: 4px; }
+  .copied { color: var(--green); font-size: 13px; align-self: center; }
+  footer.page {
+    max-width: 960px; margin: 0 auto; padding: 8px 20px 40px;
+    color: var(--muted); font-size: 13px;
+  }
+  footer.page code { color: var(--text); }
+  @media (max-width: 640px) {
+    header { padding-top: 24px; }
+    header h1 { font-size: 23px; }
+    .panel { padding: 14px; }
+    .embed { max-width: 100%; }
+    .embed .field.inline { max-width: 100%; flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>embedsplit <span>— try it</span></h1>
+  <p>Paste long text or an embed JSON and see it split into embeds Discord will actually accept. Everything runs in your browser; nothing is sent anywhere.</p>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="row">
+      <label for="mode">Split as</label>
+      <select id="mode">
+        <option value="description">Description text (4,096 chars)</option>
+        <option value="field">Field value (1,024 chars)</option>
+        <option value="embed">Whole embed JSON</option>
+      </select>
+      <label for="numbered"><input type="checkbox" id="numbered" checked> Number parts (1/3, 2/3…)</label>
+      <span class="count" id="inputCount"></span>
+    </div>
+    <div class="row">
+      <textarea id="input" spellcheck="false" placeholder="Paste your long text here…"></textarea>
+    </div>
+    <div class="row">
+      <button class="primary" id="splitBtn">Split it</button>
+      <button class="ghost" id="sampleBtn">Load a sample</button>
+      <button class="ghost" id="clearBtn">Clear</button>
+      <span class="hint">Serve this folder (<code>python3 -m http.server</code>) — ES modules don’t load from file:// in most browsers.</span>
+    </div>
+  </section>
+
+  <div id="output">
+    <div class="empty">Nothing split yet. Paste some text — or load the sample — and hit “Split it”.</div>
+  </div>
+</main>
+
+<footer class="page">
+  <p>embedsplit — <code>npm install git+https://github.com/codewithkrrish/embedsplit.git</code> · MIT · Discord limits: title 256 · description 4,096 · field value 1,024 · footer 2,048 · 25 fields · 6,000 total per message.</p>
+</footer>
+
+<script type="module">
+import { splitText, splitEmbed, validateEmbed, countEmbedChars, LIMITS } from "../src/index.js";
+
+const $ = (id) => document.getElementById(id);
+const input = $("input"), mode = $("mode"), numbered = $("numbered");
+const output = $("output"), inputCount = $("inputCount");
+
+const SAMPLE_TEXT = `Welcome to the SYNDICATE anniversary week. We have planned seven days of guild matches, community games, and a giveaway for every member who shows up. Matches run every evening at 8pm IST, and the finals are on Sunday. Bring your best squad, and don't be late — the lobby locks five minutes after start time.
+
+Here is how the winner draw works:
+
+\`\`\`js
+const winners = await drawWinners(entries);
+announce(winners, channel);
+\`\`\`
+
+${"One last thing: read the rules channel before you queue. ".repeat(60)}`;
+
+const SAMPLE_EMBED = {
+  title: "Anniversary week — full schedule and rules",
+  description: SAMPLE_TEXT,
+  color: 0x5865f2,
+  fields: [{ name: "How to join", value: "React below. ".repeat(150) }],
+  footer: { text: "SYNDICATE OFFICIALS — see you in game" },
+};
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Tiny Markdown renderer for the preview: fenced code blocks and `code`.
+function renderMarkdown(text) {
+  const parts = text.split(/(```[\s\S]*?```)/g);
+  return parts.map((part) => {
+    if (part.startsWith("```")) {
+      const body = part.replace(/^```[^\n]*\n/, "").replace(/```$/, "");
+      return `<pre><code>${escapeHtml(body)}</code></pre>`;
+    }
+    return escapeHtml(part).replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  }).join("");
+}
+
+function renderEmbed(embed, index, total) {
+  const chars = countEmbedChars(embed);
+  const over = chars > LIMITS.TOTAL_PER_MESSAGE;
+  const wrap = document.createElement("div");
+  wrap.className = "embed-wrap";
+
+  const meta = document.createElement("div");
+  meta.className = "embed-meta";
+  meta.innerHTML = `<b>Embed ${index + 1} of ${total}</b><span>${chars.toLocaleString()} / 6,000 chars</span><span class="${over ? "over" : "ok"}">${over ? "over the limit" : "valid"}</span>`;
+  wrap.appendChild(meta);
+
+  const card = document.createElement("div");
+  card.className = "embed";
+  if (embed.color !== undefined) {
+    card.style.borderLeftColor = "#" + embed.color.toString(16).padStart(6, "0");
+  }
+  let html = "";
+  if (embed.author?.name) html += `<div class="field-name">${escapeHtml(embed.author.name)}</div>`;
+  if (embed.title) html += `<h3>${escapeHtml(embed.title)}</h3>`;
+  if (embed.description) html += `<p class="desc">${renderMarkdown(embed.description)}</p>`;
+  if (embed.fields?.length) {
+    html += `<div class="fields">` + embed.fields.map((f) => `
+      <div class="field${f.inline ? " inline" : ""}">
+        <p class="field-name">${escapeHtml(f.name)}</p>
+        <p class="field-value">${renderMarkdown(f.value)}</p>
+      </div>`).join("") + `</div>`;
+  }
+  if (embed.footer?.text) html += `<p class="footer">${escapeHtml(embed.footer.text)}</p>`;
+  card.innerHTML = html || `<p class="footer">(empty embed)</p>`;
+  wrap.appendChild(card);
+  return wrap;
+}
+
+function renderResult(embeds, violations) {
+  output.innerHTML = "";
+  if (violations?.length) {
+    const box = document.createElement("div");
+    box.className = "error";
+    box.innerHTML = `<strong>This embed breaks ${violations.length} Discord limit${violations.length > 1 ? "s" : ""} — split below to fix it:</strong><ul class="violations">` +
+      violations.map((v) => `<li>${escapeHtml(v.message)}</li>`).join("") + `</ul>`;
+    output.appendChild(box);
+  }
+  embeds.forEach((embed, i) => output.appendChild(renderEmbed(embed, i, embeds.length)));
+
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  const copyBtn = document.createElement("button");
+  copyBtn.className = "ghost";
+  copyBtn.textContent = "Copy split JSON";
+  const copied = document.createElement("span");
+  copied.className = "copied";
+  copyBtn.onclick = async () => {
+    await navigator.clipboard.writeText(JSON.stringify(embeds, null, 2));
+    copied.textContent = "Copied.";
+    setTimeout(() => (copied.textContent = ""), 2000);
+  };
+  actions.appendChild(copyBtn);
+  actions.appendChild(copied);
+  output.appendChild(actions);
+}
+
+function updateCount() {
+  const len = input.value.length;
+  const limit = mode.value === "field" ? LIMITS.FIELD_VALUE : LIMITS.DESCRIPTION;
+  inputCount.textContent = mode.value === "embed" ? `${len.toLocaleString()} chars` : `${len.toLocaleString()} / ${limit.toLocaleString()} chars`;
+  inputCount.classList.toggle("over", mode.value !== "embed" && len > limit);
+}
+
+function split() {
+  const text = input.value;
+  if (!text.trim()) {
+    output.innerHTML = `<div class="empty">Paste something first — the splitter needs text to work with.</div>`;
+    return;
+  }
+  try {
+    if (mode.value === "embed") {
+      const embed = JSON.parse(text);
+      const violations = validateEmbed(embed);
+      const embeds = splitEmbed(embed, { numbered: numbered.checked });
+      renderResult(embeds, violations);
+    } else {
+      const limit = mode.value === "field" ? LIMITS.FIELD_VALUE : LIMITS.DESCRIPTION;
+      const chunks = splitText(text, limit);
+      const embeds = chunks.map((description, i) => ({
+        description,
+        ...(numbered.checked && chunks.length > 1
+          ? { title: `Part ${i + 1} of ${chunks.length}` }
+          : {}),
+      }));
+      renderResult(embeds, null);
+    }
+  } catch (error) {
+    output.innerHTML = `<div class="error"><strong>Couldn’t split that:</strong> ${escapeHtml(error.message)}</div>`;
+  }
+}
+
+$("splitBtn").addEventListener("click", split);
+$("sampleBtn").addEventListener("click", () => {
+  input.value = mode.value === "embed" ? JSON.stringify(SAMPLE_EMBED, null, 2) : SAMPLE_TEXT;
+  updateCount();
+  split();
+});
+$("clearBtn").addEventListener("click", () => {
+  input.value = "";
+  output.innerHTML = `<div class="empty">Nothing split yet. Paste some text — or load the sample — and hit “Split it”.</div>`;
+  updateCount();
+});
+mode.addEventListener("change", () => {
+  input.placeholder = mode.value === "embed"
+    ? "Paste an embed JSON object here…"
+    : "Paste your long text here…";
+  updateCount();
+});
+input.addEventListener("input", updateCount);
+updateCount();
+</script>
+</body>
+</html>
